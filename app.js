@@ -11,7 +11,9 @@ const S=(name,time,dur,mv,memo='',q=name,alts=[],o={})=>({id:uid(),name,time:m(t
 const A=(name,dur,mv,memo,q,why,url='')=>({name,dur,mv,memo,q,why,url});
 const P=(name,dur,memo,q)=>S(name,'10:00',dur,null,memo,q);
 const O=(name,out,s)=>({id:uid(),name,out,pn:'',chk:false,s}),B=opts=>({id:uid(),br:true,time:600,pick:null,off:false,opts});
-let W={plans:[],pool:[],i:0,view:'home',flt:''},d=null,past=[],timer,sel=[];
+// プランが1つもないときの空の入れ物
+const NIL={id:'',days:[]};
+let W={plans:[],pool:[],i:0,view:'home',flt:''},d=NIL,past=[],timer,sel=[];
 const act1=()=>d.days[W.view=='plan'?d.cur:tod()],live=l=>l.filter(x=>!x.st&&!x.br);
 const boxes=()=>d.days.flatMap(y=>[y.s,...y.s.filter(n=>n.br).flatMap(n=>n.opts.map(o=>o.s))]);
 const all=()=>[...boxes().flat(),...d.days.flatMap(y=>y.s.filter(n=>n.br).flatMap(n=>n.opts)),...W.pool];
@@ -57,8 +59,8 @@ const trouble=()=>{const y=d.days[tod()],t=todo();let e=null;for(let i=0;i<t.len
  if(e!=null&&x.fixed&&e+(x.mv||0)>x.time)return msg(x,e+(x.mv||0)-x.time);e=(i?x.time:Math.max(x.time,now()))+x.dur}return''};
 const msg=(x,n)=>`「${x.name}」（${f(x.time)}・時間固定）に${len(n)}ほど間に合わなくなりそうです。「予定を変える」で減らしてください`;
 const top=c=>document.documentElement.style.setProperty('--sk',c);
-function draw(){const v=W.view;if(v!='day')top('#1f6fb5');for(const k of['home','plan','day','memo'])$(k+'v').hidden=v!=k;
- ({home:drawHome,plan:drawPlan,day:drawDay,memo:drawMemo})[v]();if(v=='home')status();photos();save()}
+function draw(){const v=W.view;if(v!='day')top('#1f6fb5');for(const k of['home','pool','plan','day','memo'])$(k+'v').hidden=v!=k;
+ ({home:drawHome,pool:drawPool,plan:drawPlan,day:drawDay,memo:drawMemo})[v]();if(v=='home')status();photos();save()}
 const ymd=v=>{const[y,a,b]=v.split('-').map(Number);return new Date(y,a-1,b)},iso=t=>`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
 // 夜中の4時までは前の日とみなす（時刻は24時をこえて数える）
 const real=()=>{const t=new Date();return new Date(t-4*36e5)},today=()=>iso(real());
@@ -86,6 +88,10 @@ function drawMemo(){const g=gone(d),ph=g.flatMap(x=>x.photos||[]).length;$('mh')
 const rest0=()=>{const sk=d.days.flatMap(y=>y.s.flatMap(n=>n.br?hist(n):[n])).filter(x=>x.st!='done'),rd=d.days.flatMap(y=>y.s).filter(n=>n.br).flatMap(n=>n.opts.filter((o,k)=>k!=n.pick&&!o.s.some(x=>x.st=='done')&&o.s.length));
  return sk.length||rd.length?`<details><summary>行かなかった予定・選ばなかった道（${sk.length+rd.length}）</summary>${sk.map(x=>`<p>${esc(x.name)}</p>`).join('')}${rd.map(o=>`<p>道「${esc(o.name)}」：${o.s.map(x=>esc(x.name)).join(' → ')}</p>`).join('')}</details>`:''};
 const badge=r=>r>0?`<b>空き ${len(r)}</b>`:r<0?`<b class="ng">${len(-r)}足りない</b>`:'';
+const poolRow=x=>{const k=sel.indexOf(x.id);return`<div class="wt"><button class="ck" data-a="sel" data-i="${x.id}" aria-pressed="${k>=0}" aria-label="${esc(x.name)}を選ぶ"><i>${k>=0?k+1:''}</i></button><button class="bd" data-a="pedit" data-i="${x.id}"><b>${esc(x.name)}</b><small>${esc([x.rev?'また行きたい':x.later?'また今度':'',x.dur?len(x.dur):'',x.memo,x.url?'リンクあり':''].filter(Boolean).join('・')||'名前だけ')}</small></button></div>`};
+function drawPool(){sel=sel.filter(i=>W.pool.some(x=>x.id==i));
+ $('plist').innerHTML=W.pool.map(poolRow).join('')||'<p class="no">行きたい場所を、時間を決めずにためておけます。気になったら「＋ ためる」から足してください。</p>';
+ $('pgo').textContent=sel.length?`${sel.length}か所でおでかけ`:'選んでおでかけ';$('pgo').disabled=!sel.length}
 function drawPlan(){
  const y=d.days[d.cur],l=y.s.filter(x=>x.st!='skip'),n=d.days.length,ends=[];let e=null,h='',via=null;
  const conn=(t,q,b)=>`<div class="gap"><div><span class="${q?'q':''}">${t}</span>${b}</div></div>`;
@@ -102,7 +108,7 @@ function drawPlan(){
  $('days').hidden=n<2||!!d.ptab;$('days').innerHTML=d.days.map((_,i)=>`<button data-a="day" data-k="${i}" aria-pressed="${i==d.cur}">${i+1}日目</button>`).join('');
  $('p1').setAttribute('aria-pressed',!d.ptab);$('p2').setAttribute('aria-pressed',!!d.ptab);$('p2').textContent=`行きたい場所（${W.pool.length}）`;
  sel=sel.filter(i=>W.pool.some(x=>x.id==i));
- $('trip').innerHTML=d.ptab?(W.pool.map(x=>{const k=sel.indexOf(x.id);return`<div class="wt"><button class="ck" data-a="sel" data-i="${x.id}" aria-pressed="${k>=0}" aria-label="${esc(x.name)}を選ぶ"><i>${k>=0?k+1:''}</i></button><button class="bd" data-a="pedit" data-i="${x.id}"><b>${esc(x.name)}</b><small>${esc([x.rev?'また行きたい':x.later?'また今度':'',x.dur?len(x.dur):'',x.memo,x.url?'リンクあり':''].filter(Boolean).join('・')||'名前だけ')}</small></button></div>`}).join('')||'<p class="no">行きたい場所を、時間を決めずにためておけます。気になったら「＋ ためる」から足してください。</p>')
+ $('trip').innerHTML=d.ptab?(W.pool.map(poolRow).join('')||'<p class="no">行きたい場所を、時間を決めずにためておけます。気になったら「＋ ためる」から足してください。</p>')
  :(h||'<p class="no">まだ予定がありません。「行きたい場所」から選ぶと、まとめて入れられます。</p><button class="ap" data-a="topool">行きたい場所から選ぶ</button>')+(live(y.s).length?'<button class="ap" data-a="brnew">途中を枝に分ける（晴れ・雨 など）</button>':'');
  $('today').textContent=d.ptab?'＋ ためる':'当日の画面';$('padd').textContent=d.ptab?(sel.length?`${sel.length}か所を入れる`:'選んで入れる'):'＋ 追加';$('padd').disabled=!!d.ptab&&!sel.length}
 const choices=(n,plan)=>{const y=d.days[dayOf(n.opts[0])],s=plan?n.time:startOf(y,n),cur=plan?shown(n):n.pick;return n.opts.map((o,k)=>{const r=tryOpt(y,n,o,s);
@@ -148,6 +154,7 @@ function posOpts(x,want){const many=d.days.length>1,out=[];d.days.forEach((y,k)=
  add(y.s,'t',D);for(const n of y.s)if(n.br&&!n.off)for(const o of n.opts)add(o.s,o.id,`${D}道「${o.name}」の`)});
  const pre=want||`${d.cur}|t|`,hit=out.filter(o=>o[0].startsWith(pre)).at(-1)?.[0];
  return out.map(([v,t])=>`<option value="${v}" ${(want!==false)&&v==hit?'selected':''}>${esc(t)}</option>`).join('')}
+const poolSheet=x=>sheet(`<h2>${esc(x.name)}</h2>${link(x)}<form data-f="pool" data-i="${x.id}">${nameF(x)}<label>いる時間（分）<input id="f-dur" type="number" inputmode="numeric" min="5" max="1440" placeholder="決まっていなければ空欄" value="${x.dur??''}"></label>${memoF(x)}${urlF(x)}<button class="main">保存</button></form><div style="height:8px"></div><button class="w" data-a="del" data-i="${x.id}">この場所を消す</button>`);
 function planSheet(x,want){const l=x&&box(x),q=l?l.filter(z=>z.br||!z.st):[],i=q.indexOf(x);
  sheet(`<h2>${x?esc(x.name):'予定を足す'}</h2>`+(x?`<div class="g">${l?`<button data-a="pmove" data-i="${x.id}" data-k="-1" ${i>0?'':'disabled'}>順番を前へ</button><button data-a="pmove" data-i="${x.id}" data-k="1" ${i<q.length-1?'':'disabled'}>順番を後ろへ</button>`:''}<button data-a="alts" data-i="${x.id}">代わりの候補</button><button data-a="del" data-i="${x.id}">消す</button></div>${link(x)}`:'')
  +`<form data-f="plan" data-i="${x?.id||''}" data-first="${l&&i==0&&d.days.some(y=>y.s===l)?1:''}">${nameF(x)}<label>入れる場所<select id="f-pos">${l?'<option value="" selected>今のまま</option>':''}${posOpts(x,l?false:want)}<option value="pool">まだ入れない（行きたい場所へ）</option></select></label><div class="g">${durF(x)}</div><label class="c"><input id="f-fix" type="checkbox" ${x?.fixed?'checked':''}>時間固定（予約など）</label><label><span id="f-tl"></span><input id="f-time" type="time" required value="${f2(x?x.time:600)}"></label>${memoF(x)}${urlF(x)}<button class="main">${x?'保存':'追加する'}</button></form>`);formSync()}
@@ -167,7 +174,7 @@ const optF=(n)=>`<label>道の名前<input id="o-name" required maxlength="8" va
 const setNote=(t,v,k,x)=>sheet(`<h2>${t}</h2><form data-f="${k}" data-i="${x?.id||''}"><label>一言<textarea id="n-t" maxlength="200">${esc(v||'')}</textarea></label>${x?`<label>着いた時刻<input id="n-at" type="time" required value="${f2(x.at)}"></label>`:''}<button class="main">保存</button></form>`);
 let phId=0;
 const planF=p=>`<label>おでかけの名前<input id="s-title" required maxlength="30" value="${esc(p?.title||'')}"></label><label>種類<select id="s-kind"><option value="date" ${p?.kind!='trip'?'selected':''}>デート・日帰り</option><option value="trip" ${p?.kind=='trip'?'selected':''}>旅行</option></select></label><div class="g"><label>日付（1日目）<input id="s-date" type="date" required value="${p?.date||today()}"></label><label>日数<input id="s-n" type="number" inputmode="numeric" min="1" max="14" required value="${p?.days.length||1}"></label></div>`;
-const on={shut,menu:()=>menu(),syncnow:async()=>{say(await sync()?'控えを合わせました':navigator.onLine?'控えできませんでした':'ネットにつながっていません');menu()},keydel:async()=>{cfg={token:''};await put([['kv','cfg',cfg]]);lastErr='';status();menu()},inbox:()=>inboxSheet(),take:(_,k)=>take(k),drop1:(_,k)=>refuse(k),home:()=>{W.view='home';$('toast').hidden=true;draw()},
+const on={shut,into:(_,k)=>{const s=sel.slice();W.i=k;d=W.plans[k];fill(s)},intonew:()=>{carry=sel.slice();on.newplan()},menu:()=>menu(),syncnow:async()=>{say(await sync()?'控えを合わせました':navigator.onLine?'控えできませんでした':'ネットにつながっていません');menu()},keydel:async()=>{cfg={token:''};await put([['kv','cfg',cfg]]);lastErr='';status();menu()},inbox:()=>inboxSheet(),take:(_,k)=>take(k),drop1:(_,k)=>refuse(k),home:()=>{W.view='home';sel=[];carry=[];$('toast').hidden=true;draw()},
  open:(_,k)=>{W.i=k;d=W.plans[k];sel=[];const n=until(d);d.ptab=0;go(d.done?'memo':n<=0?'day':'plan');$('trip').scrollTop=$('mbody').scrollTop=0},
  upc:()=>sheet('<h2>これからのおでかけ</h2>'+W.plans.filter(p=>!p.done).sort((a,b)=>a.date<b.date?-1:1).map(p=>`<button class="w" data-a="openw" data-k="${W.plans.indexOf(p)}">${esc(p.title)}<small>${span(p)}・${left(p)}</small></button>`).join('')),openw:(_,k)=>{shut();on.open(_,k)},
  newplan:()=>sheet(`<h2>おでかけを作る</h2><form data-f="newplan">${planF()}<button class="main">作る</button></form>`),
@@ -178,7 +185,7 @@ const on={shut,menu:()=>menu(),syncnow:async()=>{say(await sync()?'控えを合�
  again:x=>act(x.again?'印を外しました':`「${x.name}」を「行きたい場所」に足しました`,()=>{x.again=!x.again;if(x.again)W.pool.push({...x,id:uid(),st:'',at:null,fixed:false,chk:false,mv:null,photos:[],note:'',src:x.id,rev:true,again:false});else W.pool=W.pool.filter(z=>z.src!=x.id)}),
  photo:x=>{phId=x.id;$('ph').value='';$('ph').click()},
  see:(x,k)=>sheet(`<h2>${esc(x.name)}</h2><img class="big" data-p="${esc(x.photos[k])}" alt="${esc(x.name)}の写真"><button class="w" data-a="phdel" data-i="${x.id}" data-k="${k}">この写真を外す</button>`),
- phdel:(x,k)=>act('写真を外しました',()=>x.photos.splice(k,1)),edit:x=>editSheet(x),pedit:x=>planSheet(x),alts:x=>altSheet(x),addin:o=>planSheet(null,`${dayOf(o)}|${o.id}|`),
+ phdel:(x,k)=>act('写真を外しました',()=>x.photos.splice(k,1)),edit:x=>editSheet(x),pedit:x=>W.view=='pool'?poolSheet(x):planSheet(x),alts:x=>altSheet(x),addin:o=>planSheet(null,`${dayOf(o)}|${o.id}|`),
  tab:(n,k)=>{n.view=k;shut();planFlow(d.days[d.cur]);draw()},cmp:n=>sheet(`<h2>道をくらべる</h2><p>押すと、その道をしおりに出します。当日に選び直せます。</p>${choices(n,true)}`),
  sel:x=>{const i=sel.indexOf(x.id);i<0?sel.push(x.id):sel.splice(i,1);draw()},topool:()=>{d.ptab=1;draw()},
  day:(_,k)=>{d.cur=k;draw();$('trip').scrollTop=0},
@@ -220,9 +227,10 @@ $('app').addEventListener('submit',e=>{e.preventDefault();const F=e.target,k=F.d
  if(k=='key')return connect(val('c-key'));
  if(k=='dnote')return act('保存しました',()=>d.note=val('n-t'));
  if(k=='note')return act('保存しました',()=>{x.note=val('n-t');x.at=tm($('n-at').value)});
- if(k=='newplan'){const t=val('s-title'),v=$('s-date').value,n=+$('s-n').value,q=$('s-kind').value;if(!t||!v)return;past.push(JSON.stringify(W));W.plans.push({id:uid(),title:t,kind:q,date:v,cur:0,tab:0,ptab:W.pool.length?1:0,note:'',days:Array.from({length:n},()=>({s:[]}))});W.i=W.plans.length-1;d=W.plans[W.i];sel=[];shut();go('plan');return say(`「${t}」を作りました`,true)}
+ if(k=='newplan'){const t=val('s-title'),v=$('s-date').value,n=+$('s-n').value,q=$('s-kind').value;if(!t||!v)return;past.push(JSON.stringify(W));W.plans.push({id:uid(),title:t,kind:q,date:v,cur:0,tab:0,ptab:W.pool.length?1:0,note:'',days:Array.from({length:n},()=>({s:[]}))});W.i=W.plans.length-1;d=W.plans[W.i];sel=[];shut();if(carry.length)return fill(carry.slice());go('plan');return say(`「${t}」を作りました`,true)}
  if(k=='at'){const v=tm($('f-at').value);return act('着いた時刻を直しました',()=>x.at=v)}
  if(k=='bulk'){let v=$('f-pos').value;const t=$('k-time')?.value,L=sel.map(find);sel=[];return act(`${L.length}か所を入れました`,()=>{for(const z of L){if(!z.dur){z.dur=60;z.est=true}if(t)z.time=tm(t);place(z,v);const c=v.split('|');v=`${c[0]}|${c[1]}|${z.id}`}const w=v.split('|')[1];if(w!='t'){const o=find(w),n=brOf(o);n.view=n.opts.indexOf(o)}d.ptab=0})}
+ if(k=='pool'){const n=val('f-name');if(!n)return;const v={dur:num('f-dur'),memo:val('f-memo'),url:urlOf('f-url')};return act('保存しました',()=>{if(n!=x.name)x.q=n;x.name=n;Object.assign(x,v)})}
  if(k=='quick'){const n=val('f-name'),u=urlOf('f-url');if(!n)return;return act(`「${n}」をためました`,()=>W.pool.push(Object.assign(P(n,null,'',n),{url:u})))}
  if(k=='rest'){const n=val('r-name'),u=+$('r-dur').value;if(!n)return;return act(`「${n}」を足しました`,()=>{const t=todo()[0],z=S(n,'0:00',u,null,'',n,[],{time:now(),st:'done',at:now()}),l=t?box(t):d.days[tod()].s;l.splice(t?l.indexOf(t):l.length,0,z);if(t){const g=now()+u+(t.mv||0)-t.time;if(g>0)shiftBy(g)}})}
  if(k=='alt'){const n=val('a-name');if(!n)return;const a=A(n,+$('a-dur').value,num('a-mv'),'',n,val('a-why'));act(`候補「${n}」を足しました`,()=>x.alts.push(a));return altSheet(x)}
@@ -236,7 +244,11 @@ $('go').onclick=()=>{const x=todo()[0];act(`${f(now())}「${x.name}」に着き�
 $('add').onclick=()=>sheet('<h2>予定を足す</h2><p>時刻の順に入ります。</p>'+form());
 $('padd').onclick=()=>d.ptab?bulk():planSheet();
 $('set').onclick=$('mset').onclick=()=>sheet(`<h2>おでかけの設定</h2><form data-f="set">${planF(d)}<p>日数を減らすと、その日の予定は「行きたい場所」に移ります。</p><button class="main">保存</button></form><div style="height:8px"></div>${d.done?'<button class="w" data-a="unfin">しおりに戻す<small>まだ終わっていない状態にします</small></button>':'<button class="w" data-a="finish">思い出に残す<small>「着いた」を押した場所だけが残ります</small></button>'}<button class="w" data-a="delplan">このおでかけを消す</button>`);
-$('hnew').onclick=()=>on.newplan();$('hpool').onclick=()=>{const p=W.plans.filter(p=>!p.done).sort((a,b)=>a.date<b.date?-1:1)[0];if(!p)return on.newplan();on.open(0,W.plans.indexOf(p));W.view='plan';d.ptab=1;draw()};
+$('hnew').onclick=()=>on.newplan();$('hpool').onclick=()=>{sel=[];go('pool');$('plist').scrollTop=0};$('qadd').onclick=()=>on.quick();
+// 選んだ場所を、作りかけのおでかけか、新しいおでかけに入れる
+$('pgo').onclick=()=>{const l=W.plans.filter(p=>!p.done).sort((a,b)=>a.date<b.date?-1:1);if(!l.length){carry=sel.slice();return on.newplan()}
+ sheet(`<h2>どのおでかけに入れる？</h2>${l.map(p=>`<button class="w" data-a="into" data-k="${W.plans.indexOf(p)}">${esc(p.title)}<small>${span(p)}・${left(p)}</small></button>`).join('')}<button class="w" data-a="intonew">新しいおでかけを作る</button>`)};
+let carry=[];const fill=l=>{sel=l;carry=[];W.view='plan';d.ptab=1;draw();bulk()};
 // 写真は小さくしてから入れる
 $('ph').onchange=async e=>{const L=[...e.target.files],x=find(phId),out=[];for(const F of L){const u=URL.createObjectURL(F);try{const im=new Image();im.src=u;await im.decode();const k=Math.min(1,1200/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=im.naturalWidth*k;c.height=im.naturalHeight*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);const u2=c.toDataURL('image/jpeg',.8),i=uid();await put([['photos',i,u2]]);pics.set(i,u2);out.push(i)}catch{}URL.revokeObjectURL(u)}
  if(!x||!out.length)return say('この写真は読み込めませんでした');act(`写真を${out.length}枚足しました`,()=>x.photos=[...(x.photos||[]),...out])};
@@ -244,7 +256,7 @@ const go=v=>{W.view=v;$('toast').hidden=true;draw()};
 $('today').onclick=()=>d.ptab?on.quick():go('day');$('p1').onclick=()=>{d.ptab=0;draw()};$('p2').onclick=()=>{d.ptab=1;draw()};
 const bulk=()=>{const e=!d.days[d.cur].s.length;sheet(`<h2>${sel.length}か所をしおりに入れる</h2><p>${sel.map(i=>esc(find(i).name)).join(' → ')}</p><form data-f="bulk"><label>入れる場所<select id="f-pos">${posOpts(null)}</select></label>${e?'<label>始まる時刻<input id="k-time" type="time" required value="10:00"></label>':''}<p>移動時間は未入力で入ります。いる時間が決まっていない場所は、仮に1時間とします。</p><button class="main">入れる</button></form>`)};$('toplan').onclick=()=>{d.cur=tod();go('plan')};
 $('t1').onclick=()=>{d.tab=0;draw()};$('t2').onclick=()=>{d.tab=1;draw()};
-$('undo').onclick=()=>{if(past.length){W=JSON.parse(past.pop());d=W.plans[W.i]||null;draw();say('元に戻しました')}};
+$('undo').onclick=()=>{if(past.length){W=JSON.parse(past.pop());d=W.plans[W.i]||NIL;draw();say('元に戻しました')}};
 
 
 addEventListener('keydown',e=>{if(e.key=='Escape')shut()});
@@ -297,7 +309,7 @@ async function sync(){clearTimeout(syncT);if(!ready||!cfg.token||!navigator.onLi
   for(const i of photoIds())if(have.has(i)&&!M.up[i]){const v=await get('photos',i);if(!v)continue;const r=await write(`photos/${i}.jpg`,v.split(',')[1],'写真の控え');if(!r.ok&&r.status!==422)throw new Error(why(r));M.up[i]=1;await put([keep()])}
   // 3. 記録を合わせて送る
   for(let i=0;;i++){const r=await read('records.json');
-   if(r.raw&&r.sha!==M.sha){const a=JSON.stringify(pack(mine())),g=merge(mine(),JSON.parse(unb64(r.raw)));if(JSON.stringify(pack(g))!==a){const cur=d?.id;W.plans=g.plans;W.pool=g.pool;M.del=g.del;M.seen=g.seen;W.i=Math.max(0,W.plans.findIndex(p=>p.id==cur));d=W.plans[W.i]||null;if(!W.plans.some(p=>p.id==cur))W.view='home';past=[];marks();M.rev++;if($('veil').hidden)draw();else stale=true}else M.rev++}
+   if(r.raw&&r.sha!==M.sha){const a=JSON.stringify(pack(mine())),g=merge(mine(),JSON.parse(unb64(r.raw)));if(JSON.stringify(pack(g))!==a){const cur=d?.id;W.plans=g.plans;W.pool=g.pool;M.del=g.del;M.seen=g.seen;W.i=Math.max(0,W.plans.findIndex(p=>p.id==cur));d=W.plans[W.i]||NIL;if(!W.plans.some(p=>p.id==cur))W.view='home';past=[];marks();M.rev++;if($('veil').hidden)draw();else stale=true}else M.rev++}
    const rev=M.rev;if(r.raw&&r.sha===M.sha&&M.done===rev)break;
    const text=JSON.stringify(pack(mine()));if(r.raw&&unb64(r.raw).trim()===text){M.sha=r.sha;M.done=rev;await put([keep()]);break}
    const w=await write('records.json',b64(text+'\n'),'記録の控え',r.sha);if((w.status===409||w.status===422)&&i<2)continue;if(!w.ok)throw new Error(why(w));
@@ -336,6 +348,6 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch((
 navigator.storage?.persist?.().catch(()=>{});
 (async()=>{try{const[s,c,b]=await Promise.all(['state','cfg','box'].map(k=>get('kv',k)));if(s){W.plans=s.plans;W.pool=s.pool;M={...M,...s.M}}if(c)cfg=c;if(b)inb=b;marks();ready=true;
  // おでかけの途中なら、当日の画面から始める
- const i=W.plans.findIndex(p=>!p.done&&until(p)<=0&&until(p)>-p.days.length&&gone(p).length);W.i=Math.max(0,i);d=W.plans[W.i]||null;if(i>=0)W.view='day';draw();sync()
+ const i=W.plans.findIndex(p=>!p.done&&until(p)<=0&&until(p)>-p.days.length&&gone(p).length);W.i=Math.max(0,i);d=W.plans[W.i]||NIL;if(i>=0)W.view='day';draw();sync()
 }catch(e){$('app').innerHTML='<div style="padding:60px 24px"><h2>記録を開けませんでした</h2><p>プライベートブラウズでは使えません。アプリを閉じて、もう一度開いてください。</p></div>'}})();
 })();

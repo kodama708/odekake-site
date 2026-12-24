@@ -90,7 +90,7 @@ a.map{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 1
 #pbar button{flex:1;min-height:56px;font-weight:700;font-size:15px}#pbar #padd{flex:1.4;background:var(--hot);color:#fff;font-size:20px;font-weight:900}
 #sheet select{display:block;width:100%;height:46px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:inherit;padding:0 10px;font:inherit;font-size:16px}
 #sheet input:disabled{opacity:.45}#sheet .al{display:flex;gap:8px;margin-bottom:8px}#sheet .al .w{margin:0;flex:1}#sheet h3{font-size:16px;margin:14px 0 6px}
-#homev,#memov{flex:1;min-height:0;display:flex;flex-direction:column}
+#homev,#memov,#poolv{flex:1;min-height:0;display:flex;flex-direction:column}
 #hero{position:relative;flex:none;display:block;width:100%;text-align:left;border-radius:0;color:#fff;background:linear-gradient(#1f6fb5,#3f8fcb);padding:calc(env(safe-area-inset-top) + var(--tp)) 18px 62px}
 #hero svg{position:absolute;inset:auto 0 0;width:100%;height:56px;display:block}
 #hero b{display:block;font-size:42px;font-weight:900;line-height:1.15}#hero strong{display:block;font-size:22px;font-weight:900;line-height:1.3;overflow-wrap:anywhere}#hero span{position:relative;display:block;font-size:14px;font-weight:700}
@@ -125,3 +125,6 @@ html,body{overflow:hidden;overscroll-behavior:none}body{position:fixed;inset:0}
 #inb{flex:none;margin:0 18px 8px;min-height:52px;background:var(--hot);color:#fff;font-weight:900}
 /* 上の余白。アイコンから開いたときは、時計の下に iOS がかけるぼかしを避けて広くとる */
 :root{--tp:16px}@media(display-mode:standalone){:root{--tp:36px}}
+/* 行きたい場所の画面 */
+#plh{position:relative;flex:none;background:#1f6fb5;color:#fff;padding:calc(env(safe-area-inset-top) + var(--tp)) 18px 14px 64px;min-height:calc(env(safe-area-inset-top) + var(--tp) + 58px)}#plh h1{margin:4px 0 0;font-size:24px;font-weight:900}
+#plist{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:8px 18px 84px}#plist .no{color:var(--sub);font-size:14px}
