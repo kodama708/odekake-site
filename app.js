@@ -4,7 +4,7 @@ const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#
 const m=s=>{const[a,b]=s.split(':');return a*60+ +b},f=n=>Math.floor(n/60)%24+':'+String(n%60).padStart(2,'0'),f2=n=>f(n).padStart(5,'0');
 const len=n=>n<60?n+'分':Math.floor(n/60)+'時間'+(n%60?n%60+'分':''),clone=o=>JSON.parse(JSON.stringify(o)),up5=n=>Math.ceil(n/5)*5;
 // 1日(day.s)は、共通の予定と分かれ道(br)が並んだ一覧。分かれ道の中に道(opts)が最大3つあり、必ず次の共通の予定に戻る。
-// 予定：time=着く時刻(分) dur=いる時間 mv=前からの移動(null=未入力) pn=その移動がどこからか chk=移動の要確認 st=''|done|skip
+// 予定：time=着く時刻(分) dur=いる時間 mv=前からの移動(null=未入力) pn=その移動がどこからか chk=移動の要確認 st=''|done|skip at=着いた時刻 nt=時刻を忘れた（at は仮の値なので画面に出さない）
 // 分かれ道：pick=選んだ道(未選択はnull) off=使わずに終わった　道：out=次の共通の予定までの移動
 let cnt=0;const uid=()=>Date.now().toString(36)+(cnt=(cnt+1)%1296).toString(36).padStart(2,'0')+Math.random().toString(36).slice(2,4).padEnd(2,'0');
 const S=(name,time,dur,mv,memo='',q=name,alts=[],o={})=>({id:uid(),name,time:m(time),dur,mv,memo,q,alts,url:'',fixed:false,chk:false,pn:'',st:'',at:null,...o});
@@ -101,9 +101,11 @@ function drawHome(){const next=W.plans.filter(p=>!p.done).sort((a,b)=>a.date<b.d
  $('flt').innerHTML='<b>思い出</b>'+[['','すべて'],['date','デート'],['trip','旅行']].map(([k,t])=>`<button data-a="flt" data-v="${k}" aria-pressed="${W.flt==k}">${t}</button>`).join('');
  const o=W.plans.filter(p=>p.done&&(!W.flt||p.kind==W.flt)).sort((a,b)=>a.date<b.date?1:-1);
  $('mems').innerHTML=o.map(p=>{const g=gone(p),ph=g.flatMap(x=>x.photos||[])[0];return`<button data-a="open" data-k="${idx(p)}"><div class="im${ph?' ph':''}">${ph?`<img data-p="${esc(ph)}" alt="">`:'写真はまだありません'}</div><b>${esc(p.title)}</b><small>${day(p.date)}・${g.length}か所${p.sh?'・2人の':''}</small></button>`}).join('')||'<p class="no">まだありません。おでかけが終わると、ここに並びます。</p>'}
+// 行った順。時刻を忘れた場所は、しおりで1つ前にある場所のすぐあとに置く
+const been=y=>{let e=-1;return path(y).filter(x=>x.st=='done').map(x=>({x,e:e=x.nt?e:x.at})).sort((a,b)=>a.e-b.e).map(o=>o.x)};
 function drawMemo(){const g=gone(d),ph=g.flatMap(x=>x.photos||[]).length;$('mh').children[1].innerHTML=two(d)+esc(d.title);$('mh').children[2].textContent=`${span(d)}・${g.length}か所${ph?`・写真${ph}枚`:''}`;
- $('mbody').innerHTML=`<button class="wn${noteOf(d)?'':' e'}" data-a="dnote">${esc(noteOf(d)||'この日の一言を書く')}</button>${noteTo(d)?`<p class="ot"><b>相手の一言</b>${esc(noteTo(d))}</p>`:''}`+(!g.length&&left0().length?'<p class="gd">行った場所の「行った」を押すと、写真や一言を入れられます。</p>':d.days.map((y,i)=>(d.days.length>1?`<h2>${i+1}日目・${dl(i)}</h2>`:'')+'<div>'+(path(y).filter(x=>x.st=='done').sort((a,b)=>a.at-b.at).map(x=>{const p=x.photos||[];
-  return`<div class="ms" id="ms-${x.id}"><time>${f(x.at)}</time><i></i><div><h3>${esc(x.name)}</h3>${p.length?`<div class="im" style="--c:${p.length>1?2:1}">${p.map((u,k)=>`<button data-a="see" data-i="${x.id}" data-k="${k}" aria-label="写真を大きく見る"><img data-p="${esc(u)}" alt="${esc(x.name)}の写真"></button>`).join('')}</div>`:''}${noteOf(x)?`<p>${esc(noteOf(x))}</p>`:''}${noteTo(x)?`<p class="ot"><b>相手の一言</b>${esc(noteTo(x))}</p>`:''}<div class="ac"><button data-a="photo" data-i="${x.id}">写真</button><button data-a="note" data-i="${x.id}">一言</button><button data-a="again" data-i="${x.id}" aria-pressed="${!!x.again}">また行きたい</button></div></div></div>`}).join('')||'<p>この日の記録はありません。</p>')+'</div>').join(''))+rest0()}
+ $('mbody').innerHTML=`<button class="wn${noteOf(d)?'':' e'}" data-a="dnote">${esc(noteOf(d)||'この日の一言を書く')}</button>${noteTo(d)?`<p class="ot"><b>相手の一言</b>${esc(noteTo(d))}</p>`:''}`+(!g.length&&left0().length?'<p class="gd">行った場所の「行った」を押すと、写真や一言を入れられます。</p>':d.days.map((y,i)=>(d.days.length>1?`<h2>${i+1}日目・${dl(i)}</h2>`:'')+'<div>'+(been(y).map(x=>{const p=x.photos||[];
+  return`<div class="ms" id="ms-${x.id}"><time>${x.nt?'':f(x.at)}</time><i></i><div><h3>${esc(x.name)}</h3>${p.length?`<div class="im" style="--c:${p.length>1?2:1}">${p.map((u,k)=>`<button data-a="see" data-i="${x.id}" data-k="${k}" aria-label="写真を大きく見る"><img data-p="${esc(u)}" alt="${esc(x.name)}の写真"></button>`).join('')}</div>`:''}${noteOf(x)?`<p>${esc(noteOf(x))}</p>`:''}${noteTo(x)?`<p class="ot"><b>相手の一言</b>${esc(noteTo(x))}</p>`:''}<div class="ac"><button data-a="photo" data-i="${x.id}">写真</button><button data-a="note" data-i="${x.id}">一言</button><button data-a="again" data-i="${x.id}" aria-pressed="${!!x.again}">また行きたい</button></div></div></div>`}).join('')||'<p>この日の記録はありません。</p>')+'</div>').join(''))+rest0()}
 // 思い出に入っていない予定。「着いた」を押し忘れても、ここの「行った」からあとで足せる
 const left0=()=>d.days.flatMap((y,i)=>y.s.flatMap(n=>{if(!n.br)return n.st=='done'?[]:[{x:n,i}];const did=hist(n).filter(x=>x.st=='done').map(x=>x.name);return n.opts.flatMap(o=>o.s.filter(x=>x.st!='done'&&!did.includes(x.name)).map(x=>({x,i,o})))}));
 const rest0=()=>{const l=left0(),q=$('mbody').querySelector('details'),op=q?.dataset.p==d.id?q.open:!gone(d).length;
@@ -153,7 +155,7 @@ function drawDay(){
  const w=n?.br?'':trouble();$('warn').hidden=!w;$('warn').textContent=w;
  $('t1').setAttribute('aria-pressed',!d.tab);$('t2').setAttribute('aria-pressed',!!d.tab);
  const row=(x,time,note)=>`<li><button data-a="${x.st?'past':'edit'}" data-i="${x.id}"><time>${time}</time><span class="n">${esc(x.name)}${x.st?'':`<small>${mvT(x)}</small>`}</span>${note}</button></li>`;
- $('list').innerHTML=d.tab?(st.map(x=>x.st=='done'?row(x,f(x.at),`<small>予定 ${f(x.time)}</small>`):row(x,'―','<small>また今度</small>')).join('')||'<li class="no">まだありません</li>'):(t.slice(1).map(x=>x.br?`<li><button data-a="choose" data-i="${x.id}"><time>${f(x.time)}</time><span class="n">分かれ道<small>${esc(names(x))}</small></span></button></li>`:row(x,f(x.time),x.fixed?'<span class="fix">時間固定</span>':'')).join('')||'<li class="no">このあとの予定はありません</li>')
+ $('list').innerHTML=d.tab?(st.map(x=>x.st=='done'?row(x,x.nt?'―':f(x.at),`<small>予定 ${f(x.time)}</small>`):row(x,'―','<small>また今度</small>')).join('')||'<li class="no">まだありません</li>'):(t.slice(1).map(x=>x.br?`<li><button data-a="choose" data-i="${x.id}"><time>${f(x.time)}</time><span class="n">分かれ道<small>${esc(names(x))}</small></span></button></li>`:row(x,f(x.time),x.fixed?'<span class="fix">時間固定</span>':'')).join('')||'<li class="no">このあとの予定はありません</li>')
  +(d.days.length>1&&!d.tab?'<li><button data-a="other"><span class="n">ほかの日の予定を見る</span></button></li>':'');
  $('list').hidden=!!n?.br&&!d.tab;$('card').style.flexGrow=$('list').hidden?1:0;
  $('alt').disabled=$('shift').disabled=!n||md=='before';$('go').disabled=!n||!!n.br||md=='before';
@@ -199,7 +201,9 @@ const shiftBy=k=>{for(const x of shiftable()){x.time+=k;if(x.br)for(const o of x
 const key=x=>x.br?(hist(x)[0]?.at??(x.pick!=null?live(x.opts[x.pick].s)[0]?.time:null)??x.time):x.at??x.time,sortBox=l=>l.sort((a,b)=>key(a)-key(b));
 const nm=x=>x.br?'分かれ道':`「${esc(x.name)}」`;
 const optF=(n)=>`<label>道の名前<input id="o-name" required maxlength="8" value="${esc(n||'')}"></label>`;
-const setNote=(t,v,k,x)=>sheet(`<h2>${t}</h2><form data-f="${k}" data-i="${x?.id||''}"><label>一言<textarea id="n-t" maxlength="200">${esc(v||'')}</textarea></label>${x?`<label>着いた時刻<input id="n-at" type="time" required value="${f2(x.at)}"></label>`:''}<button class="main">保存</button></form>`);
+const setAt=(x,v)=>{if(v){x.at=tm(v);delete x.nt}else{x.at??=x.time;x.nt=true}};
+const went=(x,v)=>{act(`「${x.name}」を思い出に入れました`,()=>{x.st='done';setAt(x,v);W.pool=W.pool.filter(z=>z.src!=x.id)});const e=$('ms-'+x.id);if(e)$('mbody').scrollTop+=e.getBoundingClientRect().top-$('mbody').getBoundingClientRect().top-12};
+const setNote=(t,v,k,x)=>sheet(`<h2>${t}</h2><form data-f="${k}" data-i="${x?.id||''}"><label>一言<textarea id="n-t" maxlength="200">${esc(v||'')}</textarea></label>${x?`<label>着いた時刻<input id="n-at" type="time" value="${x.nt?'':f2(x.at)}"></label><button type="button" class="x" data-a="noat">時刻を消す</button>`:''}<button class="main">保存</button></form>`);
 let phId=0;
 const planF=p=>`<label>おでかけの名前<input id="s-title" required maxlength="30" value="${esc(p?.title||'')}"></label><label>種類<select id="s-kind"><option value="date" ${p?.kind!='trip'?'selected':''}>デート・日帰り</option><option value="trip" ${p?.kind=='trip'?'selected':''}>旅行</option></select></label><div class="g"><label>日付（1日目）<input id="s-date" type="date" required value="${p?.date||today()}"></label><label>日数<input id="s-n" type="number" inputmode="numeric" min="1" max="14" required value="${p?.days.length||1}"></label></div>`;
 const on={shut,into:(_,k)=>{const s=sel.slice();W.i=k;d=W.plans[k];fill(s)},intonew:()=>{carry=sel.slice();on.newplan()},menu:()=>menu(),syncnow:async()=>{say(await sync()?'控えを合わせました':navigator.onLine?'控えできませんでした':'ネットにつながっていません');menu()},keydel:async()=>{cfg={who:cfg.who,token:''};await put([['kv','cfg',cfg]]);lastErr='';status();menu()},inbox:()=>inboxSheet(),take:(_,k)=>take(k),drop1:(_,k)=>refuse(k),home:()=>{W.view='home';sel=[];carry=[];$('toast').hidden=true;draw()},
@@ -215,8 +219,9 @@ const on={shut,into:(_,k)=>{const s=sel.slice();W.i=k;d=W.plans[k];fill(s)},into
  unsh1:()=>sheet('<h2>自分だけに戻す</h2><p>相手の画面から、このおでかけが消えます。共有していた間の内容は、控えの履歴に残ります。</p><button class="main" data-a="unsh2">自分だけに戻す</button>'),
  unsh2:()=>act('自分だけに戻しました',()=>{const t=memoOf(d.id);memoSet(d.id,'');d.id=uid();delete d.sh;memoSet(d.id,t)}),
  dnote:()=>setNote('この日の一言',noteOf(d),'dnote'),note:x=>setNote(esc(x.name),noteOf(x),'note',x),
- again:x=>act(x.again?'印を外しました':`「${x.name}」を「行きたい場所」に足しました`,()=>{x.again=!x.again;if(x.again){if(!has(x))W.pool.push({...x,...own(),notes:undefined,gonep:undefined,id:uid(),st:'',at:null,fixed:false,chk:false,mv:null,photos:[],note:'',src:x.id,rev:true,again:false})}else W.pool=W.pool.filter(z=>z.src!=x.id)}),
- went:x=>sheet(`<h2>「${esc(x.name)}」に行った</h2><form data-f="went" data-i="${x.id}"><label>着いた時刻<input id="w-time" type="time" required value="${f2(x.time)}"></label><p>予定の時刻を入れてあります。ちがうときは直してください。</p><button class="main">思い出に入れる</button></form>`),
+ again:x=>act(x.again?'印を外しました':`「${x.name}」を「行きたい場所」に足しました`,()=>{x.again=!x.again;if(x.again){if(!has(x))W.pool.push({...x,...own(),notes:undefined,gonep:undefined,nt:undefined,id:uid(),st:'',at:null,fixed:false,chk:false,mv:null,photos:[],note:'',src:x.id,rev:true,again:false})}else W.pool=W.pool.filter(z=>z.src!=x.id)}),
+ went:x=>sheet(`<h2>「${esc(x.name)}」に行った</h2><form data-f="went" data-i="${x.id}"><label>着いた時刻<input id="w-time" type="time" required value="${f2(x.time)}"></label><p>仮の時刻を入れてあります。ちがうときは直してください。</p><button class="main">この時刻で入れる</button></form><div style="height:8px"></div><button class="w" data-a="went0" data-i="${x.id}">時刻は入れない<small>忘れたとき。あとで「一言」から足せます</small></button>`),
+ went0:x=>went(x,''),noat:()=>{$('n-at').value=''},
  photo:x=>{phId=x.id;$('ph').value='';$('ph').click()},
  see:(x,k)=>sheet(`<h2>${esc(x.name)}</h2><img class="big" data-p="${esc(x.photos[k])}" alt="${esc(x.name)}の写真"><button class="w" data-a="phdel" data-i="${x.id}" data-k="${k}">この写真を外す</button>`),
  phdel:(x,k)=>act('写真を外しました',()=>{const[i]=x.photos.splice(k,1);if(d.sh)(x.gonep??=[]).push(i)}),edit:x=>editSheet(x),pedit:x=>W.view=='pool'?poolSheet(x):planSheet(x),alts:x=>altSheet(x),addin:o=>planSheet(null,`${dayOf(o)}|${o.id}|`),
@@ -245,8 +250,8 @@ const on={shut,into:(_,k)=>{const s=sel.slice();W.i=k;d=W.plans[k];fill(s)},into
  endok:()=>act('おつかれさまでした',()=>{for(const x of todo())if(x.br){x.off=true;for(const o of x.opts)for(const z of live(o.s))if(!has(z)&&!inP(z)){W.pool.push({...z,...own(),id:uid(),fixed:false,chk:false,mv:null,later:true})}}else later(x)}),
  rest:()=>sheet(`<h2>近くで休む</h2><p>休む長さに合わせて、後ろの予定もずれます。</p><a class="lk" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('カフェ')}">Googleマップでカフェを探す</a><form data-f="rest"><label>休んだ場所<input id="r-name" required maxlength="40" value="カフェで休む"></label><label>休む時間（分）<input id="r-dur" type="number" inputmode="numeric" min="5" max="600" required value="30"></label><button class="main">いまから休む</button></form>`),
  shift:(_,k)=>act(`${len(Math.abs(k))}${k>0?'後ろ':'前'}にずらしました`,()=>shiftBy(k)),
- past:x=>sheet(`<h2>${esc(x.name)}</h2>`+(x.st=='done'?`<form data-f="at" data-i="${x.id}"><label>着いた時刻<input id="f-at" type="time" required value="${f2(x.at)}"></label><button class="main">時刻を直す</button></form><div style="height:8px"></div>`:'<p>やめた予定です。</p>')+`<button class="w" data-a="back" data-i="${x.id}">「このあと」に戻す</button>`),
- back:x=>act('「このあと」に戻しました',()=>{x.st='';x.at=null;W.pool=W.pool.filter(z=>z.src!=x.id);const n=brOf(x);if(n){n.pick=n.opts.findIndex(o=>o.s.includes(x));n.off=false}if(W.view!='plan')sortBox(box(x))})};
+ past:x=>sheet(`<h2>${esc(x.name)}</h2>`+(x.st=='done'?`<form data-f="at" data-i="${x.id}"><label>着いた時刻<input id="f-at" type="time" value="${x.nt?'':f2(x.at)}"></label><button class="main">時刻を直す</button></form><div style="height:8px"></div>`:'<p>やめた予定です。</p>')+`<button class="w" data-a="back" data-i="${x.id}">「このあと」に戻す</button>`),
+ back:x=>act('「このあと」に戻しました',()=>{x.st='';x.at=null;delete x.nt;W.pool=W.pool.filter(z=>z.src!=x.id);const n=brOf(x);if(n){n.pick=n.opts.findIndex(o=>o.s.includes(x));n.off=false}if(W.view!='plan')sortBox(box(x))})};
 const toPool=l=>{for(const z of live(l))if(!has(z)&&!inP(z))W.pool.push({...z,...own(),fixed:false,mv:null,chk:false});l.splice(0,l.length)};
 // 枝に分ける範囲：始まりの次から、戻る予定の手前まで
 function brSync(first){const l=d.days[d.cur].s,i=l.findIndex(x=>x.id==$('b-from').value),c=[];for(let j=i+1;j<l.length;j++){if(l[j].br)break;c.push(l[j])}
@@ -262,13 +267,13 @@ $('app').addEventListener('submit',e=>{e.preventDefault();const F=e.target,k=F.d
  if(k=='key')return connect(val('c-key'));
  if(k=='pmemo')return act('保存しました',()=>memoSet(d.id,val('n-t')));
  if(k=='dnote')return act('保存しました',()=>noteSet(d,val('n-t')));
- if(k=='note')return act('保存しました',()=>{noteSet(x,val('n-t'));x.at=tm($('n-at').value)});
+ if(k=='note')return act('保存しました',()=>{noteSet(x,val('n-t'));setAt(x,$('n-at').value)});
  if(k=='newplan'){const t=val('s-title'),v=$('s-date').value,n=+$('s-n').value,q=$('s-kind').value,ow=ownV();if(!t||!v)return;past.push(JSON.stringify(W));W.plans.push({id:uid(),sh:ow||undefined,title:t,kind:q,date:v,cur:0,tab:0,ptab:W.pool.length?1:0,note:'',days:Array.from({length:n},()=>({s:[]}))});W.i=W.plans.length-1;d=W.plans[W.i];sel=[];shut();if(carry.length)return fill(carry.slice());go('plan');return say(`「${t}」を作りました`,true)}
- if(k=='at'){const v=tm($('f-at').value);return act('着いた時刻を直しました',()=>x.at=v)}
+ if(k=='at'){const v=$('f-at').value;return act('着いた時刻を直しました',()=>setAt(x,v))}
  if(k=='bulk'){let v=$('f-pos').value;const t=$('k-time')?.value,L=sel.map(find);sel=[];return act(`${L.length}か所を入れました`,()=>{for(let z of L){z=enter(z);if(!z.dur){z.dur=60;z.est=true}if(t)z.time=tm(t);place(z,v);const c=v.split('|');v=`${c[0]}|${c[1]}|${z.id}`}const w=v.split('|')[1];if(w!='t'){const o=find(w),n=brOf(o);views[n.id]=n.opts.indexOf(o)}d.ptab=0})}
  if(k=='pool'){const n=val('f-name');if(!n)return;const v={dur:num('f-dur'),memo:val('f-memo'),url:urlOf('f-url')},ow=ownV(x.sh);return act('保存しました',()=>{if(n!=x.name)x.q=n;x.name=n;Object.assign(x,v);if(ow!=!!x.sh){sel=sel.filter(i=>i!=x.id);x.id=uid();x.sh=ow||undefined}})}
  if(k=='quick'){const n=val('f-name'),u=urlOf('f-url'),ow=ownV();if(!n)return;return act(`「${n}」をためました`,()=>W.pool.push(Object.assign(P(n,null,'',n),{url:u,sh:ow||undefined})))}
- if(k=='went'){act(`「${x.name}」を思い出に入れました`,()=>{x.st='done';x.at=tm(val('w-time'));W.pool=W.pool.filter(z=>z.src!=x.id)});const e=$('ms-'+x.id);if(e)$('mbody').scrollTop+=e.getBoundingClientRect().top-$('mbody').getBoundingClientRect().top-12;return}
+ if(k=='went')return went(x,val('w-time'));
  if(k=='rest'){const n=val('r-name'),u=+$('r-dur').value;if(!n)return;return act(`「${n}」を足しました`,()=>{const t=todo()[0],z=S(n,'0:00',u,null,'',n,[],{time:now(),st:'done',at:now()}),l=t?box(t):d.days[tod()].s;l.splice(t?l.indexOf(t):l.length,0,z);if(t){const g=now()+u+(t.mv||0)-t.time;if(g>0)shiftBy(g)}})}
  if(k=='alt'){const n=val('a-name');if(!n)return;const a=A(n,+$('a-dur').value,num('a-mv'),'',n,val('a-why'));act(`候補「${n}」を足しました`,()=>x.alts.push(a));return altSheet(x)}
  if(k=='set'){const t=val('s-title'),v=$('s-date').value,n=+$('s-n').value;if(!t||!v)return;return act('保存しました',()=>{d.title=t;d.date=v;d.kind=$('s-kind').value;while(d.days.length<n)d.days.push({s:[]});while(d.days.length>n){const y=d.days.pop();toPool(y.s.flatMap(z=>z.br?z.opts.flatMap(o=>o.s):[z]))}d.cur=Math.min(d.cur,n-1);})}
