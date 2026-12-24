@@ -128,3 +128,6 @@ html,body{overflow:hidden;overscroll-behavior:none}body{position:fixed;inset:0}
 /* 行きたい場所の画面 */
 #plh{position:relative;flex:none;background:#1f6fb5;color:#fff;padding:calc(env(safe-area-inset-top) + var(--tp)) 18px 14px 64px;min-height:calc(env(safe-area-inset-top) + var(--tp) + 58px)}#plh h1{margin:4px 0 0;font-size:24px;font-weight:900}
 #plist{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:8px 18px 84px}#plist .no{color:var(--sub);font-size:14px}
+/* 元のページを開くボタン */
+.jump{flex:none;align-self:center;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;background:var(--soft);color:#1f6fb5;font-size:15px;font-weight:700;text-decoration:none;margin-left:8px}
+#card .jump{margin-left:0}@media(prefers-color-scheme:dark){.jump{color:#8fc3f3}}
