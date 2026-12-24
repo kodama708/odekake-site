@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>おでかけ</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1f6fb5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="おでかけ">
+<link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<main id="app">
+<div id="dayv">
+<header id="sky">
+<svg viewBox="0 0 390 56" preserveAspectRatio="none" aria-hidden="true"><path id="far" d="M0 56V34h34V22h30v14h26V16h8V8h4v8h10v20h40V26h36v10h30V14h28v22h34V24h30v12h40V20h20v14h20v22z" fill="#0003"/><path d="M0 56V46q24-12 48 0 26-14 54-2 30-12 60 2 30-14 62 0 26-12 56 0 30-14 58 0 26-10 52 0v10z" fill="var(--bg)"/><g id="lamps" fill="#ffe08a"></g></svg>
+<button id="toplan">プラン</button><p id="day"></p><p id="left" aria-live="polite"></p><p id="here"></p>
+</header>
+<section id="card" aria-label="次の予定"></section>
+<div id="warn" role="status" hidden></div>
+<nav id="tabs"><button id="t1">このあと</button><button id="t2">行ったところ</button><button id="add">＋ 追加</button></nav>
+<ul id="list"></ul>
+<footer id="bar"><button id="alt">予定を<br>変える</button><button id="shift">時間を<br>ずらす</button><button id="go">着いた</button></footer>
+</div>
+<div id="homev">
+<button id="menu" data-a="menu"><span id="stat"></span><i aria-label="メニュー">≡</i></button><button id="hero"></button><button id="inb" data-a="inbox" hidden></button><div id="also"></div>
+<div id="flt"></div><div id="mems"></div>
+<footer class="bar"><button id="hpool">行きたい場所</button><button id="hnew" class="mn">＋ おでかけを作る</button></footer>
+</div>
+<div id="memov">
+<header id="mh"><button class="back" data-a="home" aria-label="一覧に戻る">‹</button><h1></h1><p></p><button id="mset">設定</button></header>
+<div id="mbody"></div>
+</div>
+<input id="ph" type="file" accept="image/*" multiple hidden>
+<div id="planv">
+<header id="head"><button id="set">設定</button><h1></h1><p></p><button class="back" data-a="home" aria-label="一覧に戻る">‹</button></header>
+<nav id="days" aria-label="日の切り替え"></nav>
+<nav id="ptab"><button id="p1">しおり</button><button id="p2">行きたい場所</button></nav>
+<div id="trip"></div>
+<footer id="pbar"><button id="today">当日の画面</button><button id="padd">＋ 追加</button></footer>
+</div>
+<div id="toast" role="status" hidden><span></span><button id="undo">元に戻す</button></div>
+<div id="veil" hidden><div id="sheet" role="dialog" aria-modal="true" tabindex="-1"></div></div>
+</main>
+<script src="app.js"></script>
+</body></html>
