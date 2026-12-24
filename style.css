@@ -117,5 +117,8 @@ a.map{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 1
 #sheet textarea{display:block;width:100%;min-height:92px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:inherit;padding:10px 12px;font:inherit;font-size:16px;resize:none}#sheet .big{width:100%;border-radius:14px;display:block;margin-bottom:10px}
 /* 一覧の右上のメニューと、Claudeからのお知らせ */
 #menu{position:absolute;right:14px;top:calc(env(safe-area-inset-top) + 16px);z-index:1;background:#fff3;color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;gap:6px}#menu i{font-style:normal;font-size:20px;line-height:1}#menu.bad{background:var(--hot)}
+/* iPhone：時計の裏まで画面を広げる（ポーカー・将棋と同じ）。後ろの色は上が青、下が白 */
+html,body{overflow:hidden;overscroll-behavior:none}body{position:fixed;inset:0}
+@media(max-width:500px){html,body{background:#1f6fb5 linear-gradient(#1f6fb5 50%,var(--bg) 50%)}}
 #hero b{padding-right:110px}#hero b.s{font-size:28px;padding-bottom:6px}
 #inb{flex:none;margin:0 18px 8px;min-height:52px;background:var(--hot);color:#fff;font-weight:900}
