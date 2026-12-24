@@ -140,3 +140,4 @@ html,body{overflow:hidden;overscroll-behavior:none}body{position:fixed;inset:0}
 #mbody .ot{margin:6px 0 10px;padding:8px 12px;border-radius:12px;background:var(--soft);overflow-wrap:anywhere}#mbody .ot b{display:block;font-size:13px;color:var(--sub)}
 /* 思い出：あとから「行った」にする一覧 */
 #mbody .gd{margin:4px 0 14px;font-weight:700}.nv{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.nv>div{flex:1;min-width:0;overflow-wrap:anywhere}.nv b{display:block;font-size:16px}.nv small{display:block;color:var(--sub);font-size:13px}.nv button{flex:none;font-weight:700;padding:0 16px}
+#mbody .ad{display:block;width:100%;margin:0 0 14px;font-weight:700;color:#1f6fb5;background:none;border:2px dashed var(--line)}
