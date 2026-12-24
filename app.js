@@ -291,9 +291,12 @@ $('hnew').onclick=()=>on.newplan();$('hpool').onclick=()=>{sel=[];go('pool');$('
 $('pgo').onclick=()=>{const l=W.plans.filter(p=>!p.done).sort((a,b)=>a.date<b.date?-1:1);if(!l.length){carry=sel.slice();return on.newplan()}
  sheet(`<h2>どのおでかけに入れる？</h2>${l.map(p=>`<button class="w" data-a="into" data-g="${p.id}">${two(p)}${esc(p.title)}<small>${span(p)}・${left(p)}</small></button>`).join('')}<button class="w" data-a="intonew">新しいおでかけを作る</button>`)};
 let carry=[];const fill=l=>{sel=l;carry=[];W.view='plan';d.ptab=1;draw();bulk()};
-// 写真は小さくしてから入れる
-$('ph').onchange=async e=>{const L=[...e.target.files],x=find(phId),out=[];for(const F of L){const u=URL.createObjectURL(F);try{const im=new Image();im.src=u;await im.decode();const k=Math.min(1,1200/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=im.naturalWidth*k;c.height=im.naturalHeight*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);const u2=c.toDataURL('image/jpeg',.8),i=uid();await put([['photos',i,u2]]);pics.set(i,u2);out.push(i)}catch{}URL.revokeObjectURL(u)}
- if(!x||!out.length)return say('この写真は読み込めませんでした');act(`写真を${out.length}枚足しました`,()=>x.photos=[...(x.photos||[]),...out])};
+// 写真は小さくしてから入れる。読み込む間に相手の変更が届くと記録が入れ替わるので、入れる場所は読み込んだあとで探す
+$('ph').onchange=async e=>{const L=[...e.target.files],id=phId,out=[];let k0=0;for(const F of L){say(`写真を読み込んでいます（${++k0}/${L.length}）`);const u=URL.createObjectURL(F);try{const im=new Image();im.src=u;await im.decode();const k=Math.min(1,1200/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=im.naturalWidth*k;c.height=im.naturalHeight*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);const u2=c.toDataURL('image/jpeg',.8),i=uid();await put([['photos',i,u2]]);pics.set(i,u2);out.push(i)}catch{}URL.revokeObjectURL(u)}
+ if(!L.length)return;const x=W.plans.flatMap(stops).find(z=>z.id==id),ng=L.length-out.length;if(!out.length)return say('この写真は読み込めませんでした');if(!x)return say('入れる場所が見つからず、写真を入れられませんでした');
+ const add=()=>x.photos=[...(x.photos||[]),...out],t=`写真を${out.length}枚足しました${ng?`（${ng}枚は読み込めませんでした）`:''}`;
+ // 一言などを書いている途中なら、その画面は閉じずに、写真だけ入れる
+ if($('veil').hidden)act(t,add);else{add();save();stale=true;say(t)}};
 const go=v=>{W.view=v;$('toast').hidden=true;draw()};
 $('today').onclick=()=>d.ptab?on.quick():go('day');$('p1').onclick=()=>{d.ptab=0;draw()};$('p2').onclick=()=>{d.ptab=1;draw()};
 const bulk=()=>{const e=!d.days[d.cur].s.length;sheet(`<h2>${sel.length}か所をしおりに入れる</h2><p>${sel.map(i=>esc(find(i).name)).join(' → ')}</p>${enterSay(sel.map(find))}<form data-f="bulk"><label>入れる場所<select id="f-pos">${posOpts(null)}</select></label>${e?'<label>始まる時刻<input id="k-time" type="time" required value="10:00"></label>':''}<p>移動時間は未入力で入ります。いる時間が決まっていない場所は、仮に1時間とします。</p><button class="main">入れる</button></form>`)};$('toplan').onclick=()=>{d.cur=tod();go('plan')};
