@@ -56,7 +56,8 @@ const trouble=()=>{const y=d.days[tod()],t=todo();let e=null;for(let i=0;i<t.len
  if(x.br){const s=e??Math.max(now(),x.time),r=x.opts.map(o=>tryOpt(y,x,o,s)).sort((a,b)=>a.lack-b.lack)[0];if(r.z?.fixed&&r.lack>0)return msg(r.z,r.lack);e=null;i++;if(t[i]&&!t[i].br)e=t[i].time+t[i].dur;else i--;continue}
  if(e!=null&&x.fixed&&e+(x.mv||0)>x.time)return msg(x,e+(x.mv||0)-x.time);e=(i?x.time:Math.max(x.time,now()))+x.dur}return''};
 const msg=(x,n)=>`「${x.name}」（${f(x.time)}・時間固定）に${len(n)}ほど間に合わなくなりそうです。「予定を変える」で減らしてください`;
-function draw(){const v=W.view;for(const k of['home','plan','day','memo'])$(k+'v').hidden=v!=k;
+const top=c=>document.documentElement.style.setProperty('--sk',c);
+function draw(){const v=W.view;if(v!='day')top('#1f6fb5');for(const k of['home','plan','day','memo'])$(k+'v').hidden=v!=k;
  ({home:drawHome,plan:drawPlan,day:drawDay,memo:drawMemo})[v]();if(v=='home')status();photos();save()}
 const ymd=v=>{const[y,a,b]=v.split('-').map(Number);return new Date(y,a-1,b)},iso=t=>`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
 // 夜中の4時までは前の日とみなす（時刻は24時をこえて数える）
@@ -109,7 +110,7 @@ const choices=(n,plan)=>{const y=d.days[dayOf(n.opts[0])],s=plan?n.time:startOf(
 const names=n=>n.opts.map(o=>o.name).join('／');
 function drawDay(){
  const y=d.days[tod()],t=todo(),n=t[0],st=path(y).filter(x=>x.st),dn=st.filter(x=>x.st=='done'),h=now();
- $('sky').style.background=h<m('16:00')?'linear-gradient(#1f6fb5,#3f8fcb)':h<m('17:15')?'linear-gradient(#7a3f86,#d4553f)':'linear-gradient(#11163a,#343c86)';
+ const[c0,sk]=h<m('16:00')?['#1f6fb5','#1f6fb5,#3f8fcb']:h<m('17:15')?['#b274b0','#b274b0,#7a3f86 45%,#d4553f']:['#5b70bd','#5b70bd,#1a2050 45%,#343c86'];$('sky').style.background=`linear-gradient(${sk})`;top(c0);
  $('lamps').innerHTML=h<m('16:30')?'':[40,72,108,176,214,240,262,300,352].map((x,i)=>`<rect x="${x}" y="${27+i%3*4}" width="4" height="5"/>`).join('');
  const g=n?n.time-h:0,last=lastDone(),go=n&&!n.br&&n.mv?n.time-n.mv:0;
  const md=mode();$('left').textContent=md=='before'?left(d):!n?(md=='past'?'おつかれさま':'今日はおわり'):md=='past'?left(d):n.br?'次どうする？':g>0?`あと${len(g)}`:g==0?'ちょうど時間です':`${len(-g)}すぎています`;

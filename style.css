@@ -12,7 +12,7 @@ button:disabled{opacity:.4;cursor:default}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 #app{position:relative;width:100%;flex:1;min-height:0;display:flex;flex-direction:column;background:var(--bg);overflow:hidden}
 @media(min-width:501px){#app{width:390px;flex:0 1 780px;border-radius:36px;box-shadow:0 0 0 8px #11131f,0 18px 40px #0005}}
-#sky{position:relative;flex:none;color:#fff;padding:calc(env(safe-area-inset-top) + 16px) 18px 34px;transition:background .8s}
+#sky{position:relative;flex:none;color:#fff;padding:calc(env(safe-area-inset-top) + var(--tp)) 18px 34px;transition:background .8s}
 #sky svg{position:absolute;inset:auto 0 0;width:100%;height:56px;display:block}
 #sky p{margin:0;position:relative;font-weight:700;font-size:14px}
 #left{font-size:30px!important;font-weight:900!important;line-height:1.2}
@@ -55,9 +55,9 @@ a.map{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 1
 #sheet .c{display:flex;align-items:center;gap:10px;min-height:44px}#sheet .c input{width:22px;height:22px}
 #sheet .main{width:100%;min-height:52px;background:var(--hot);color:#fff;font-weight:900}
 #dayv,#planv{flex:1;min-height:0;display:flex;flex-direction:column}
-#toplan,#set{position:absolute;right:14px;top:calc(env(safe-area-inset-top) + 16px);z-index:1;background:#fff3;color:#fff;font-weight:700}
+#toplan,#set{position:absolute;right:14px;top:calc(env(safe-area-inset-top) + var(--tp));z-index:1;background:#fff3;color:#fff;font-weight:700}
 #sky p{padding-right:76px}#day{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#here:empty::after{content:'\00a0'}
-#head{position:relative;flex:none;background:#1f6fb5;color:#fff;padding:calc(env(safe-area-inset-top) + 16px) 84px 12px 64px}
+#head{position:relative;flex:none;background:#1f6fb5;color:#fff;padding:calc(env(safe-area-inset-top) + var(--tp)) 84px 12px 64px}
 #head h1{margin:0;font-size:24px;font-weight:900;line-height:1.25;overflow-wrap:anywhere}#head p{margin:0;font-size:14px;font-weight:700}
 #days{flex:none;display:flex;gap:6px;overflow-x:auto;padding:8px 18px;border-bottom:1px solid var(--line)}
 #days button{flex:none;font-weight:700;font-size:14px}#days button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -91,7 +91,7 @@ a.map{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 1
 #sheet select{display:block;width:100%;height:46px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:inherit;padding:0 10px;font:inherit;font-size:16px}
 #sheet input:disabled{opacity:.45}#sheet .al{display:flex;gap:8px;margin-bottom:8px}#sheet .al .w{margin:0;flex:1}#sheet h3{font-size:16px;margin:14px 0 6px}
 #homev,#memov{flex:1;min-height:0;display:flex;flex-direction:column}
-#hero{position:relative;flex:none;display:block;width:100%;text-align:left;border-radius:0;color:#fff;background:linear-gradient(#1f6fb5,#3f8fcb);padding:calc(env(safe-area-inset-top) + 16px) 18px 62px}
+#hero{position:relative;flex:none;display:block;width:100%;text-align:left;border-radius:0;color:#fff;background:linear-gradient(#1f6fb5,#3f8fcb);padding:calc(env(safe-area-inset-top) + var(--tp)) 18px 62px}
 #hero svg{position:absolute;inset:auto 0 0;width:100%;height:56px;display:block}
 #hero b{display:block;font-size:42px;font-weight:900;line-height:1.15}#hero strong{display:block;font-size:22px;font-weight:900;line-height:1.3;overflow-wrap:anywhere}#hero span{position:relative;display:block;font-size:14px;font-weight:700}
 #also{flex:none;padding:0 18px}#also button{display:flex;width:100%;align-items:center;gap:10px;text-align:left;margin-bottom:8px;font-weight:700}#also small{margin-left:auto;color:var(--sub);font-weight:500;font-size:14px;flex:none}
@@ -101,9 +101,9 @@ a.map{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 1
 #mems button{display:block;padding:0;background:none;text-align:left}#mems .im{display:grid;place-items:center;aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:#1f6fb5;color:#fff;font-weight:900;padding:8px;text-align:center}#mems .im{position:relative}#mems img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #mems b{display:block;font-size:16px;line-height:1.3;margin-top:6px;overflow-wrap:anywhere}#mems small{color:var(--sub);font-size:13px}
 .bar{flex:none;display:flex;gap:8px;padding:8px 14px max(14px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}.bar button{flex:1;min-height:56px;font-weight:700;font-size:15px;padding:0 6px}.bar .mn{flex:1.4;background:var(--hot);color:#fff;font-size:18px;font-weight:900}
-.back{position:absolute;left:10px;top:calc(env(safe-area-inset-top) + 16px);width:44px;padding:0;background:#fff3;color:#fff;font-size:22px;font-weight:900}
-#mh{position:relative;flex:none;background:#1f6fb5;color:#fff;padding:calc(env(safe-area-inset-top) + 16px) 84px 12px 64px}#mh h1{margin:0;font-size:24px;font-weight:900;line-height:1.25;overflow-wrap:anywhere}#mh p{margin:0;font-size:14px;font-weight:700}
-#mset{position:absolute;right:14px;top:calc(env(safe-area-inset-top) + 16px);background:#fff3;color:#fff;font-weight:700}
+.back{position:absolute;left:10px;top:calc(env(safe-area-inset-top) + var(--tp));width:44px;padding:0;background:#fff3;color:#fff;font-size:22px;font-weight:900}
+#mh{position:relative;flex:none;background:#1f6fb5;color:#fff;padding:calc(env(safe-area-inset-top) + var(--tp)) 84px 12px 64px}#mh h1{margin:0;font-size:24px;font-weight:900;line-height:1.25;overflow-wrap:anywhere}#mh p{margin:0;font-size:14px;font-weight:700}
+#mset{position:absolute;right:14px;top:calc(env(safe-area-inset-top) + var(--tp));background:#fff3;color:#fff;font-weight:700}
 #mbody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 18px 84px}
 #mbody h2{font-size:17px;font-weight:900;margin:14px 0 8px}
 .wn{width:100%;text-align:left;padding:10px 14px;margin-bottom:12px;font-size:16px}.wn.e{color:var(--sub);background:none;border:2px dashed var(--line)}
@@ -116,9 +116,12 @@ a.map{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 1
 #mbody details{border-top:1px solid var(--line);padding:6px 0}#mbody summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}#mbody details p{margin:0 0 8px;color:var(--sub);font-size:15px}
 #sheet textarea{display:block;width:100%;min-height:92px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:inherit;padding:10px 12px;font:inherit;font-size:16px;resize:none}#sheet .big{width:100%;border-radius:14px;display:block;margin-bottom:10px}
 /* 一覧の右上のメニューと、Claudeからのお知らせ */
-#menu{position:absolute;right:14px;top:calc(env(safe-area-inset-top) + 16px);z-index:1;background:#fff3;color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;gap:6px}#menu i{font-style:normal;font-size:20px;line-height:1}#menu.bad{background:var(--hot)}
-/* iPhone：時計の裏まで画面を広げる（ポーカー・将棋と同じ）。後ろの色は上が青、下が白 */
+#menu{position:absolute;right:14px;top:calc(env(safe-area-inset-top) + var(--tp));z-index:1;background:#fff3;color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;gap:6px}#menu i{font-style:normal;font-size:20px;line-height:1}#menu.bad{background:var(--hot)}
+/* iPhone：時計のまわりには、この後ろの色が出る（--sk は空の色に合わせて app.js が変える）。
+   black-translucent にすると下に帯が出るので使わない（iOS の都合。2026-12-24 に実機で確認） */
 html,body{overflow:hidden;overscroll-behavior:none}body{position:fixed;inset:0}
-@media(max-width:500px){html,body{background:#1f6fb5 linear-gradient(#1f6fb5 50%,var(--bg) 50%)}}
+@media(max-width:500px){html,body{background:var(--sk,#1f6fb5)}}
 #hero b{padding-right:110px}#hero b.s{font-size:28px;padding-bottom:6px}
 #inb{flex:none;margin:0 18px 8px;min-height:52px;background:var(--hot);color:#fff;font-weight:900}
+/* 上の余白。アイコンから開いたときは、時計の下に iOS がかけるぼかしを避けて広くとる */
+:root{--tp:16px}@media(display-mode:standalone){:root{--tp:36px}}
