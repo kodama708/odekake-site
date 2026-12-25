@@ -49,7 +49,7 @@ const after=(y,n)=>y.s.slice(y.s.indexOf(n)+1).find(z=>z.br||!z.st);
 const lastDone=()=>path(d.days[tod()]).filter(x=>x.st=='done').sort((a,b)=>a.at-b.at).at(-1);
 const dl=i=>{const[y,a,b]=d.date.split('-').map(Number),t=new Date(y,a-1,b+i);return`${t.getMonth()+1}月${t.getDate()}日（${'日月火水木金土'[t.getDay()]}）`};
 const mvT=x=>x.mv==null?'移動 未入力':`移動 ${len(x.mv)}${x.chk?'（要確認）':''}`;
-const say=(t,u)=>{clearTimeout(timer);$('toast').firstElementChild.textContent=t;$('undo').hidden=!u;$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,5000)};
+const say=(t,u,ms=5000)=>{clearTimeout(timer);$('toast').firstElementChild.textContent=t;$('undo').hidden=!u;$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,ms)};
 let stale=false;const shut=()=>{$('veil').hidden=true;if(stale){stale=false;draw()}};
 const sheet=h=>{$('sheet').innerHTML=h+'<button class="x" data-a="shut">閉じる</button>';$('veil').hidden=false;$('sheet').scrollTop=0;$('toast').hidden=true;$('sheet').focus({preventScroll:true});photos()};
 // 移動時間を入れたときと前の場所が違えば「要確認」。own は今回入れ直したもの、init は最初の見本
@@ -308,7 +308,8 @@ const go=v=>{W.view=v;$('toast').hidden=true;draw()};
 $('today').onclick=()=>d.ptab?on.quick():go('day');$('p1').onclick=()=>{d.ptab=0;draw()};$('p2').onclick=()=>{d.ptab=1;draw()};
 const bulk=()=>{const e=!d.days[d.cur].s.length;sheet(`<h2>${sel.length}か所をしおりに入れる</h2><p>${sel.map(i=>esc(find(i).name)).join(' → ')}</p>${enterSay(sel.map(find))}<form data-f="bulk"><label>入れる場所<select id="f-pos">${posOpts(null)}</select></label>${e?'<label>始まる時刻<input id="k-time" type="time" required value="10:00"></label>':''}<p>移動時間は未入力で入ります。いる時間が決まっていない場所は、仮に1時間とします。</p><button class="main">入れる</button></form>`)};$('toplan').onclick=()=>{d.cur=tod();go('plan')};
 $('t1').onclick=()=>{d.tab=0;draw()};$('t2').onclick=()=>{d.tab=1;draw()};
-$('undo').onclick=()=>{if(past.length){W=JSON.parse(past.pop());d=W.plans[W.i]||NIL;draw();say('元に戻しました')}};
+// 取り込みを元に戻すときは、受け取り箱にも戻す（inb は取り込んだものの id）
+$('undo').onclick=()=>{if(past.length){const{inb:b,...w}=JSON.parse(past.pop());W=w;if(b){M.seen[b]=0;M.rev++}d=W.plans[W.i]||NIL;draw();say('元に戻しました')}};
 
 
 addEventListener('keydown',e=>{if(e.key=='Escape')shut()});
@@ -451,15 +452,26 @@ async function connect(token){if(!token||busy)return;const old=cfg,b=$('sheet').
 // ---------- 受け取り箱 ----------
 const news=()=>inb.filter(x=>!M.seen[x.id]);
 const str=(v,n=60)=>typeof v=='string'?v.slice(0,n):'',mn=v=>Number.isFinite(v)&&v>=0?Math.round(v):null;
-const inStop=o=>{const u=mn(o.stay),x=S(str(o.name,40)||'名前なし','10:00',u||60,mn(o.move),str(o.memo),str(o.map,80)||str(o.name,40),(o.alts||[]).map(a=>A(str(a.name,40),mn(a.stay)||60,mn(a.move),str(a.memo),str(a.map,80)||str(a.name,40),str(a.when,30),str(a.url,500))));x.url=str(o.url,500);if(!u)x.est=true;if(/^\d{1,2}:\d\d$/.test(o.time||''))x.time=tm(o.time);x.fixed=!!o.fixed&&!!o.time;return x};
+const timed=new Set(); // 受け取り箱で、時刻が書いてあった予定
+const inStop=o=>{const u=mn(o.stay),x=S(str(o.name,40)||'名前なし','10:00',u||60,mn(o.move),str(o.memo),str(o.map,80)||str(o.name,40),(o.alts||[]).map(a=>A(str(a.name,40),mn(a.stay)||60,mn(a.move),str(a.memo),str(a.map,80)||str(a.name,40),str(a.when,30),str(a.url,500))));x.url=str(o.url,500);if(!u)x.est=true;if(/^\d{1,2}:\d\d$/.test(o.time||'')){x.time=tm(o.time);timed.add(x.id)}x.fixed=!!o.fixed&&!!o.time;return x};
 const inPlan=o=>{const p={id:uid(),title:str(o.title,30)||'おでかけ',kind:o.kind=='trip'?'trip':'date',date:/^\d{4}-\d\d-\d\d$/.test(o.date||'')?o.date:today(),cur:0,tab:0,ptab:0,note:'',days:(o.days||[[]]).map(l=>({s:(l||[]).map(n=>n.roads?B(n.roads.slice(0,3).map(q=>O(str(q.name,8)||'道',mn(q.back),(q.items||[]).map(inStop)))):inStop(n))}))};if(!p.days.length)p.days=[{s:[]}];return p};
-const inboxSheet=()=>{const l=news();if(!l.length)return shut();sheet('<h2>Claudeから届いたもの</h2>'+l.map((o,k)=>{const n=(o.days||[]).flat().length;return`<div style="margin-bottom:14px"><button class="w" data-a="take" data-k="${k}"><b>${esc(str(o.title,30)||'行きたい場所')}</b>を取り込む<small>${esc([o.date?day(o.date):'',n?`${n}件の予定`:'',o.places?.length?`行きたい場所 ${o.places.length}か所`:'',W.plans.some(p=>p.id==o.replaces&&!(p.done&&gone(p).length))?'いまのプランと入れ替わります':'',str(o.message,120)].filter(Boolean).join('・'))}</small></button><button class="x" data-a="drop1" data-k="${k}">いらない</button></div>`}).join(''))};
-function take(k){const o=news()[k];if(!o)return;past=[];
+// 入れ替える相手。思い出は、行った場所がまだ0か所のときだけ入れ替えられる
+const swapOf=o=>W.plans.findIndex(z=>z.id==o.replaces&&!(z.done&&gone(z).length));
+// 「着いた」場所は、写真や一言ごと新しいプラン p に引き継ぐ。日付で合わせ、p の日数に入らない日は足す。同じ名前の予定は、もう行ったので外す
+function carryOver(z,p){const at=(q,n)=>{const e=ymd(q.date);e.setDate(e.getDate()+n);return iso(e)},no=v=>Math.round((ymd(v)-ymd(p.date))/864e5);
+ const L=z.days.map((y,i)=>({v:at(z,i),l:path(y).filter(x=>x.st=='done')})).filter(o=>o.l.length);if(!L.length)return;
+ while(no(L[0].v)<0){p.days.unshift({s:[]});p.date=at(p,-1)}while(no(L.at(-1).v)>=p.days.length)p.days.push({s:[]});
+ for(const{v,l}of L){const y=p.days[no(v)],nw=x=>!l.some(o=>o.name.trim()==x.name.trim());for(const n of y.s)if(n.br)for(const o of n.opts)o.s=o.s.filter(nw);
+  y.s=[...clone(l),...y.s.filter(n=>n.br?n.opts.some(o=>o.s.length):nw(n))];
+  const x=y.s[l.length],e=l.at(-1);if(x&&!x.br&&!timed.has(x.id))x.time=up5(Math.max(Math.max(e.time,e.at)+e.dur,v==today()?mins():0)+(x.mv||0))}}
+const inboxSheet=()=>{const l=news();if(!l.length)return shut();sheet('<h2>Claudeから届いたもの</h2>'+l.map((o,k)=>{const n=(o.days||[]).flat().length;return`<div style="margin-bottom:14px"><button class="w" data-a="take" data-k="${k}"><b>${esc(str(o.title,30)||'行きたい場所')}</b>を取り込む<small>${esc([o.date?day(o.date):'',n?`${n}件の予定`:'',o.places?.length?`行きたい場所 ${o.places.length}か所`:'',swapSay(o),str(o.message,120)].filter(Boolean).join('・'))}</small></button><button class="x" data-a="drop1" data-k="${k}">いらない</button></div>`}).join(''))};
+const swapSay=o=>{const z=W.plans[swapOf(o)],n=z?gone(z).length:0;return!z||!o.days?'':n?`行った${n}か所は残して、まだの予定を入れ替えます`:'いまのプランと入れ替わります'};
+function take(k){const o=news()[k];if(!o)return;past=[JSON.stringify({...W,inb:o.id})];
  for(const q of o.places||[]){const x=P(str(q.name,40)||'名前なし',mn(q.stay),str(q.memo),str(q.map,80)||str(q.name,40));x.url=str(q.url,500);W.pool.push(x)}
- // 入れ替えるときも、一言は残す。思い出は、行った場所がまだ0か所のときだけ入れ替えられる
- if(o.days){const p=inPlan(o),i=W.plans.findIndex(z=>z.id==o.replaces&&!(z.done&&gone(z).length));if(i>=0){const z=W.plans[i];p.id=z.id;p.sh=z.sh;if(z.notes)p.notes=z.notes;if(z.note)p.note=z.note;if(z.done)p.done=true;W.plans[i]=p;W.i=i}else{W.plans.push(p);W.i=W.plans.length-1}
-  d=p;d.days.forEach(y=>planFlow(y));refresh(0,true);W.view=d.done?'memo':'plan'}
- M.seen[o.id]=Date.now();M.rev++;put([keep()]);shut();draw();say('取り込みました')}
+ // 入れ替えるときも、一言と「着いた」場所は残す
+ if(o.days){const p=inPlan(o),i=swapOf(o);if(i>=0){const z=W.plans[i];if(!o.date)p.date=z.date;carryOver(z,p);p.id=z.id;p.sh=z.sh;if(z.notes)p.notes=z.notes;if(z.note)p.note=z.note;if(z.done)p.done=true;W.plans[i]=p;W.i=i}else{W.plans.push(p);W.i=W.plans.length-1}
+  d=p;d.days.forEach(y=>planFlow(y));refresh(0,true);d.cur=Math.min(tod(),d.days.length-1);W.view=d.done?'memo':'plan'}
+ M.seen[o.id]=Date.now();M.rev++;put([keep()]);shut();draw();say('取り込みました',true,12000)}
 function refuse(k){const o=news()[k];if(!o)return;M.seen[o.id]=Date.now();M.rev++;put([keep()]);soon();draw();inboxSheet()}
 
 // ---------- 始まり ----------
