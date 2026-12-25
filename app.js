@@ -319,9 +319,9 @@ const ask=async(st,fn)=>{const q=fn((await dbP).transaction(st).objectStore(st))
 const get=(st,k)=>ask(st,s=>s.get(k)),keys=st=>ask(st,s=>s.getAllKeys());
 // ops：[場所, 名前, 値] をまとめて書く
 const put=async ops=>{const t=(await dbP).transaction(['kv','photos'],'readwrite');ops.forEach(([st,k,v])=>t.objectStore(st).put(v,k));return new Promise((ok,ng)=>{t.oncomplete=ok;t.onerror=t.onabort=()=>ng(t.error)})};
-// M.s は2人のもののほうの控えの管理
+// M.s は2人のもののほうの控えの管理。base は、最後に合わせたときの2人のプラン（どちらが何を直したかを見分けるため）
 // M 控えの管理：del 消したもの、seen 受け取り箱で済んだもの、rev 今の版、done 控え済みの版、sha 控えの目印、up 送り終えた写真、at 最後に控えた時刻
-let M={del:{},seen:{},rev:0,done:0,sha:null,up:{},at:0,s:{del:{},rev:0,done:0,sha:null}},cfg={token:''},inb=[],ready=false,saved=new Map();
+let M={del:{},seen:{},rev:0,done:0,sha:null,up:{},at:0,s:{del:{},rev:0,done:0,sha:null,base:null}},cfg={token:''},inb=[],ready=false,saved=new Map();
 // 送り先：自分だけのもの(p)と2人のもの(s)。cfg.who は a=持ち主 b=相手。相手の「自分だけ」は共有の置き場の partner/ に入る
 const REPO='kodama708/odekake-data',SHARE='kodama708/odekake-shared';
 const stores=()=>[{s:false,m:M,repo:cfg.who=='b'?SHARE:REPO,dir:cfg.who=='b'?'partner/':'',up:''},...(cfg.sh?[{s:true,m:M.s,repo:SHARE,dir:'',up:'s:'}]:[])];
@@ -355,10 +355,53 @@ const pack=(o,s)=>{const f=s?byId:l=>l;return JSON.parse(JSON.stringify({version
 const blend=(w,l)=>{w=clone(w);const m=new Map([l,...stops(l)].map(x=>[x.id,x]));for(const x of[w,...stops(w)]){const y=m.get(x.id);if(!y)continue;
   const n={};for(const k of['a','b']){const p=x.notes?.[k],q=y.notes?.[k],v=!p||q&&q.u>p.u?q:p;if(v)n[k]=v}if(Object.keys(n).length)x.notes=n;
   const g=[...new Set([...(x.gonep||[]),...(y.gonep||[])])],h=[...new Set([...(x.photos||[]),...(y.photos||[])])].filter(i=>!g.includes(i));if(g.length)x.gonep=g;if(h.length||x.photos)x.photos=h}return w};
-// 2つの記録を合わせる。同じものは新しいほうを残す（同じ時刻なら b＝控えのほう）
-function merge(a,b){const del={...(b.del||{})};for(const k in a.del)del[k]=Math.max(del[k]||0,a.del[k]);
- const mix=(x,y)=>{const o=new Map((x||[]).map(v=>[v.id,v]));for(const v of y||[]){const c=o.get(v.id);if(!c){o.set(v.id,v);continue}const[w,l]=v.u>=c.u?[v,c]:[c,v];o.set(v.id,w.sh&&w.days?blend(w,l):w)}return[...o.values()].filter(v=>!(del[v.id]>=v.u))};
- return{plans:mix(a.plans,b.plans),pool:mix(a.pool,b.pool),memos:mix(a.memos,b.memos),del,seen:{...(b.seen||{}),...a.seen}}}
+// 同じおでかけを2人が同時に直したとき：前に合わせた版 b と比べて、予定1件ずつ、両方の変更を残す（w＝新しいほう、l＝古いほう）
+// 同じ予定の同じ項目を2人とも直したときだけ、新しいほうにする。片方が消した予定は、もう片方が中身を直していたら残す
+// 比べるときは、false と「印なし」を同じとみなす
+const canon=x=>JSON.stringify(x,(k,v)=>k=='view'||v===false?undefined:v&&typeof v=='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(i=>[i,v[i]])):v),eq=(a,b)=>canon(a)===canon(b);
+const PAIR=[['name','q'],['dur','est'],['mv','pn'],['st','at','nt']],APART=['id','days','s','opts','u','chk','photos','gonep','notes'];
+const part=(x,g)=>Object.fromEntries(g.filter(k=>x?.[k]!==undefined).map(k=>[k,x[k]]));
+function fields(b,w,l){const o={...w},ks=[...new Set([...Object.keys(w),...Object.keys(l)])].filter(k=>!APART.includes(k)),gs=[...PAIR,...ks.filter(k=>!PAIR.flat().includes(k)).map(k=>[k])];
+ for(const g of gs){if(eq(part(w,g),part(b,g)))for(const k of g)if(l[k]===undefined)delete o[k];else o[k]=l[k];
+  else if(g[0]=='alts'&&b){const h=(x,a)=>(x.alts||[]).some(v=>eq(v,a));o.alts=[...(w.alts||[]).filter(a=>h(l,a)||!h(b,a)),...(l.alts||[]).filter(a=>!h(w,a)&&!h(b,a))]}}
+ if(o.fixed&&l.fixed&&!(w.fixed&&w.time!=b?.time))o.time=l.time; // 時間固定の時刻は、固定した人のほうにする
+ return o}
+// 予定・分かれ道・道を、id で引けるようにする。par は入っている場所（d＝日、b＝分かれ道、o＝道）、seq は上からの並び
+const atlas=p=>{const at=new Map(),box=new Map(),seq=[];const put=(n,par,day)=>{at.set(n.id,{n,par,day});seq.push(n.id)};
+ (p?.days||[]).forEach((y,i)=>{box.set('d'+i,y.s.map(n=>n.id));for(const n of y.s){const{opts,...r}=n;put(n.br?{...r,pick:opts[n.pick]?.id??null}:n,'d'+i,i);
+  if(n.br){box.set('b'+n.id,opts.map(o=>o.id));for(const o of opts){put(o,'b'+n.id,i);box.set('o'+o.id,o.s.map(x=>x.id));for(const x of o.s)put(x,'o'+o.id,i)}}}});return{at,box,seq}};
+function both(b,w,l){const B=atlas(b),W=atlas(w),L=atlas(l),nd=w.days.length==b.days.length?l.days.length:w.days.length,home=new Map(),day=i=>'d'+Math.min(i,nd-1);
+ const core=n=>{const{time,chk,pn,...r}=n;return n.fixed?{...r,time}:r},kind=n=>n.br?0:Array.isArray(n.s)?1:2;
+ const ids=[...new Set([...W.seq,...L.seq])].sort((x,y)=>kind((W.at.get(x)||L.at.get(x)).n)-kind((W.at.get(y)||L.at.get(y)).n)); // 分かれ道 → 道 → 予定 の順に、残すかどうかを決める
+ const ok=p=>p[0]=='d'?+p.slice(1)<nd:home.has(p.slice(1));
+ for(const id of ids){const x=B.at.get(id),y=W.at.get(id),z=L.at.get(id),k=kind((y||z).n);let q=!y||!z?(y||z).par:y.par===x?.par?z.par:y.par;
+  if(x&&(!y||!z)&&(k<2||eq(core((y||z).n),core(x.n))))continue; // 片方が消し、もう片方は中身を直していない
+  if(!ok(q)){if(k==1)continue;const r=[y,z].find(v=>v&&v.par!=q&&ok(v.par));q=r?r.par:day((y||z).day)}
+  home.set(id,q)}
+ const line=key=>{const has=(S,i)=>S.at.get(i)?.par==key,turned=S=>{const c=(B.box.get(key)||[]).filter(i=>has(S,i));return!eq(c,(S.box.get(key)||[]).filter(i=>c.includes(i)))};
+  const mem=ids.filter(i=>home.get(i)==key),[P,Q]=turned(L)&&!turned(W)?[L,W]:[W,L],out=(P.box.get(key)||[]).filter(i=>mem.includes(i));
+  for(const S of[Q,P])for(const i of S.seq)if(mem.includes(i)&&!out.includes(i)){let n=S.seq.indexOf(i);while(--n>=0&&!out.includes(S.seq[n]));out.splice(n<0?0:out.indexOf(S.seq[n])+1,0,i)}
+  return out};
+ const make=id=>{const y=W.at.get(id)?.n,z=L.at.get(id)?.n,n=y&&z?{...fields(B.at.get(id)?.n,y,z),id}:{...(y||z)};
+  if(kind(n)==1)n.s=line('o'+id).map(make);
+  if(n.br){n.opts=line('b'+id).map(make);const k=n.opts.findIndex(o=>o.id==n.pick);n.pick=k<0?null:k}return n};
+ // 2人が同じ所を枝に分けたときは、中身が空になったほうの分かれ道を外す
+ const bare0=n=>n.br&&!B.at.has(n.id)&&!n.opts.some(o=>o.s.length);
+ const r=clone({...fields(b,w,l),id:w.id,sh:true,days:Array.from({length:nd},(_,i)=>({s:line('d'+i).map(make).filter(n=>!bare0(n))})),notes:w.notes,photos:w.photos});
+ const g=blend(blend(r,w),l);g.u=Math.max(w.u||0,l.u||0)+1;
+ // 両方の予定が入った日は、時刻を並べ直す（始まっている日は、当日に決めた時刻のまま）
+ const key=y=>y?canon(y.s.map(n=>n.br?[n.id,n.opts.map(o=>o.s.map(x=>x.id))]:n.id)):'';
+ g.days.forEach((y,i)=>{if(until(g)+i>0&&![w,l].some(p=>key(p.days[i])==key(y))&&!path(y).some(x=>x.st))planFlow(y)});
+ const d0=d;d=g;refresh();d=d0;return g}
+// 2つの記録を合わせる。同じものは新しいほうを残す（同じ時刻なら b＝控えのほう）。base があれば、2人のプランは予定1件ずつ合わせる
+function merge(a,b,base){const old=new Map((base||[]).map(p=>[p.id,p]));const del={...(b.del||{})};for(const k in a.del)del[k]=Math.max(del[k]||0,a.del[k]);
+ const twin=new Map(),mix=(x,y)=>{const o=new Map((x||[]).map(v=>[v.id,v]));for(const v of y||[]){const c=o.get(v.id);if(!c){o.set(v.id,v);continue}const[w,l]=v.u>=c.u?[v,c]:[c,v],z=w.sh&&w.days&&old.get(v.id);
+  if(z){const mine=!eq(bare(c),bare(z)),theirs=!eq(bare(v),bare(z));o.set(v.id,!mine?v:!theirs?c:eq(bare(c),bare(v))?w:both(z,w,l));if(mine&&theirs)twin.set(v.id,1);continue}
+  o.set(v.id,w.sh&&w.days?blend(w,l):w)}return[...o.values()].filter(v=>!(del[v.id]>=v.u))};
+ const plans=mix(a.plans,b.plans);let pool=mix(a.pool,b.pool);
+ // 片方が「行きたい場所」に戻し、もう片方が中身を直した予定は、しおりに残して一覧からは外す（同じものが2つにならないように）
+ const kept=new Set(plans.filter(p=>twin.has(p.id)).flatMap(stops).map(x=>x.id));pool=pool.filter(x=>{if(!kept.has(x.id))return true;del[x.id]=Math.max(del[x.id]||0,(x.u||0)+1);return false});
+ return{plans,pool,memos:mix(a.memos,b.memos),del,seen:{...(b.seen||{}),...a.seen}}}
 const mine=o=>{const f=l=>l.filter(x=>!!x.sh==o.s);return{plans:f(W.plans),pool:f(W.pool),memos:o.s?[]:W.memos,del:o.m.del,seen:o.s?{}:M.seen}};
 const photoIds=o=>new Set(W.plans.filter(p=>!!p.sh==o.s).flatMap(stops).flatMap(x=>x.photos||[]));
 // 合わせた結果を、いまの画面に入れる
@@ -385,11 +428,11 @@ async function sync(){clearTimeout(syncT);if(!ready||!cfg.token||!navigator.onLi
    for(const i of photoIds(o))if(have.has(i)&&!M.up[o.up+i]){const v=await get('photos',i);if(!v)continue;let r;for(let n=0;n<3;n++){r=await write(o,`photos/${i}.jpg`,v.split(',')[1],'写真の控え');if(r.status!==409)break}if(!r.ok&&r.status!==422)throw new Error(why(r,o.repo));M.up[o.up+i]=1;await put([keep()])}
    // 3. 記録を合わせて送る
    for(let i=0;;i++){const r=await read(o,file);
-    if(r.raw&&r.sha!==m.sha){const a=JSON.stringify(pack(mine(o),o.s)),g=merge(mine(o),JSON.parse(unb64(r.raw)));if(JSON.stringify(pack(g,o.s))!==a)adopt(o,g);else m.rev++}
+    if(r.raw&&r.sha!==m.sha){const a=JSON.stringify(pack(mine(o),o.s)),q=JSON.parse(unb64(r.raw)),g=merge(mine(o),q,m.base);if(o.s)m.base=clone(q.plans);if(JSON.stringify(pack(g,o.s))!==a)adopt(o,clone(g));else m.rev++}
     const rev=m.rev;if(r.raw&&r.sha===m.sha&&m.done===rev)break;
-    const text=JSON.stringify(pack(mine(o),o.s));if(r.raw&&unb64(r.raw).trim()===text){m.sha=r.sha;m.done=rev;await put([keep()]);break}
+    const text=JSON.stringify(pack(mine(o),o.s));if(r.raw&&unb64(r.raw).trim()===text){m.sha=r.sha;m.done=rev;if(o.s)m.base=JSON.parse(text).plans;await put([keep()]);break}
     const w=await write(o,file,b64(text+'\n'),'記録の控え',r.sha);if((w.status===409||w.status===422)&&i<3)continue;if(!w.ok)throw new Error(why(w,o.repo));
-    m.sha=(await w.json()).content?.sha||null;m.done=rev;await put([keep()]);break}
+    m.sha=(await w.json()).content?.sha||null;m.done=rev;if(o.s)m.base=JSON.parse(text).plans;await put([keep()]);break}
   }
   // 4. このスマホにない写真を取ってくる（スマホを変えたとき、相手が足したとき）
   const has=new Set(await keys('photos'));for(const o of L)for(const i of photoIds(o))if(!has.has(i))for(const q of[o,...L.filter(z=>z!==o)]){const r=await read(q,`photos/${i}.jpg`);if(!r.raw)continue;M.up[q.up+i]=1;has.add(i);await put([['photos',i,'data:image/jpeg;base64,'+r.raw],keep()]);photos();break}
@@ -426,6 +469,8 @@ setInterval(()=>{if((W.view=='day'||W.view=='home')&&$('veil').hidden&&document.
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 navigator.storage?.persist?.().catch(()=>{});
 (async()=>{try{const[s,c,b]=await Promise.all(['state','cfg','box'].map(k=>get('kv',k)));if(s){W.plans=s.plans;W.pool=s.pool;W.memos=s.memos||[];M={...M,...s.M}}if(c){cfg=c;if(c.token&&!c.who)cfg.who='a'}if(b)inb=b;marks();ready=true;
+ // 前の版から使っているスマホ：控え済みなら、いまの内容を「前に合わせた版」にする
+ if(!M.s.base&&M.s.sha&&M.s.rev===M.s.done)M.s.base=clone(W.plans.filter(p=>p.sh));
  // おでかけの途中なら、当日の画面から始める
  const i=W.plans.findIndex(p=>!p.done&&until(p)<=0&&until(p)>-p.days.length&&gone(p).length);W.i=Math.max(0,i);d=W.plans[W.i]||NIL;if(i>=0)W.view='day';draw();sync()
 }catch(e){$('app').innerHTML='<div style="padding:60px 24px"><h2>記録を開けませんでした</h2><p>プライベートブラウズでは使えません。アプリを閉じて、もう一度開いてください。</p></div>'}})();
